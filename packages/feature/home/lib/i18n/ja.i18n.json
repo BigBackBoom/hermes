@@ -1,0 +1,17 @@
+{
+  "pageTitle": "GitHubユーザー検索",
+  "searchHint": "GitHubユーザーを検索...",
+  "searchButton": "検索",
+  "emptyStateTitle": "GitHubユーザーを検索",
+  "emptyStateSubtitle": "ユーザー名を入力して開始してください",
+  "noResultsTitle": "ユーザーが見つかりません",
+  "noResultsSubtitle": "別の検索キーワードを試してください",
+  "searchingMessage": "検索中...",
+  "errorTitle": "エラー",
+  "foundUsersCount": "{count}人のユーザーが見つかりました",
+  "foundUsersCountSingular": "{count}人のユーザーが見つかりました",
+  "topRepositories": "トップリポジトリ",
+  "followers": "フォロワー",
+  "following": "フォロー中",
+  "repos": "リポジトリ"
+}

@@ -1,0 +1,14 @@
+targets:
+  $default:
+    builders:
+      graphql_codegen:
+        enabled: false
+        options:
+          schema: lib/graphql/schema.graphql
+          clients:
+            - graphql_flutter
+          scalar_mapping:
+            - graphql_type: DateTime
+              dart_type:
+                name: DateTime
+          naming_scheme: pathedWithFields

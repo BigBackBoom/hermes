@@ -1,0 +1,53 @@
+# Query to search for GitHub users by username
+# Usage example: SearchGitHubUser(username: "octocat", first: 10)
+
+query SearchGitHubUser($username: String!, $first: Int) {
+  search(query: $username, type: USER, first: $first) {
+    userCount
+    pageInfo {
+      endCursor
+      hasNextPage
+      hasPreviousPage
+      startCursor
+    }
+    edges {
+      cursor
+      node {
+        ... on User {
+          id
+          login
+          name
+          email
+          avatarUrl
+          bio
+          bioHTML
+          company
+          companyHTML
+          location
+          websiteUrl
+          twitterUsername
+          createdAt
+          updatedAt
+          followers {
+            totalCount
+          }
+          following {
+            totalCount
+          }
+          repositories(first: 5, orderBy: {field: STARGAZERS, direction: DESC}) {
+            totalCount
+            nodes {
+              id
+              name
+              description
+              stargazerCount
+              forkCount
+              url
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
