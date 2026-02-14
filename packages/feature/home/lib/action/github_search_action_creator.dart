@@ -14,6 +14,10 @@ class GitHubSearchActionCreator extends ActionCreator {
     dispatch(SearchUsersAction(username));
   }
 
+  void loadMoreUsers() {
+    dispatch(LoadMoreUsersAction());
+  }
+
   void clearSearch() {
     dispatch(ClearSearchAction());
   }

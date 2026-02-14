@@ -13,6 +13,7 @@ GitHubSearchViewmodel gitHubSearchViewmodel(Ref ref) {
 
 abstract interface class _Input {
   void onSearchUsers(String username);
+  void onLoadMoreUsers();
   void onClearSearch();
 }
 
@@ -32,6 +33,11 @@ class GitHubSearchViewmodel implements _Input, _Output {
   @override
   void onSearchUsers(String username) {
     _actionCreator.searchUsers(username);
+  }
+
+  @override
+  void onLoadMoreUsers() {
+    _actionCreator.loadMoreUsers();
   }
 
   @override

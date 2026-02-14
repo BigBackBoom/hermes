@@ -169,6 +169,25 @@ class _GitHubSearchPageState extends ConsumerState<GitHubSearchPage> {
   }
 
   Widget _buildUserList(BuildContext context, GitHubSearchResult result) {
+    final viewModel = ref.watch(gitHubSearchViewmodelProvider);
+    final scrollController = useScrollController();
+
+    // Listen for scroll events to trigger pagination
+    useEffect(() {
+      void onScroll() {
+        if (scrollController.position.pixels >=
+            scrollController.position.maxScrollExtent - 200) {
+          // Trigger load more when 200 pixels from bottom
+          if (viewModel.state.canLoadMore) {
+            viewModel.onLoadMoreUsers();
+          }
+        }
+      }
+
+      scrollController.addListener(onScroll);
+      return () => scrollController.removeListener(onScroll);
+    }, [scrollController, viewModel.state.canLoadMore]);
+
     return Column(
       children: [
         Padding(
@@ -181,10 +200,21 @@ class _GitHubSearchPageState extends ConsumerState<GitHubSearchPage> {
         const SizedBox(height: 8),
         Expanded(
           child: ListView.separated(
+            controller: scrollController,
             padding: const EdgeInsets.all(16),
-            itemCount: result.users.length,
+            itemCount: result.users.length + (viewModel.state.isLoadingMore ? 1 : 0),
             separatorBuilder: (context, index) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
+              // Show loading indicator at the end
+              if (index == result.users.length) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
+
               final user = result.users[index];
               return _UserCard(user: user);
             },

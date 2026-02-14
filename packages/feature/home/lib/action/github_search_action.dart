@@ -7,5 +7,8 @@ class SearchUsersAction extends EventAction {
   SearchUsersAction(this.username);
 }
 
+/// Action to load more GitHub users (pagination)
+class LoadMoreUsersAction extends EventAction {}
+
 /// Action to clear the search results
 class ClearSearchAction extends EventAction {}

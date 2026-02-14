@@ -22,6 +22,9 @@ class GitHubSearchStore extends EventStore<GitHubSearchState> {
       case SearchUsersAction():
         _searchUsers(action);
         break;
+      case LoadMoreUsersAction():
+        _loadMoreUsers();
+        break;
       case ClearSearchAction():
         state = const GitHubSearchState();
         break;
@@ -34,7 +37,11 @@ class GitHubSearchStore extends EventStore<GitHubSearchState> {
       return;
     }
 
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      currentQuery: action.username,
+    );
 
     try {
       final repository = await ref.watch(gitHubSearchRepositoryProvider.future);
@@ -54,6 +61,47 @@ class GitHubSearchStore extends EventStore<GitHubSearchState> {
       );
     }
   }
+
+  void _loadMoreUsers() async {
+    final currentResult = state.searchResult;
+    final query = state.currentQuery;
+
+    // Don't load if already loading, no more pages, or no current search
+    if (state.isLoadingMore ||
+        currentResult == null ||
+        !currentResult.hasNextPage ||
+        query == null) {
+      return;
+    }
+
+    state = state.copyWith(isLoadingMore: true);
+
+    try {
+      final repository = await ref.watch(gitHubSearchRepositoryProvider.future);
+      final result = await repository.searchUsers(
+        username: query,
+        first: 20,
+        after: currentResult.endCursor,
+      );
+
+      // Merge the new users with existing ones
+      final mergedResult = currentResult.copyWith(
+        users: [...currentResult.users, ...result.users],
+        hasNextPage: result.hasNextPage,
+        endCursor: result.endCursor,
+      );
+
+      state = state.copyWith(
+        searchResult: mergedResult,
+        isLoadingMore: false,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoadingMore: false,
+        error: e.toString(),
+      );
+    }
+  }
 }
 
 @freezed
@@ -61,6 +109,8 @@ abstract class GitHubSearchState with _$GitHubSearchState {
   const factory GitHubSearchState({
     @Default(null) GitHubSearchResult? searchResult,
     @Default(false) bool isLoading,
+    @Default(false) bool isLoadingMore,
+    @Default(null) String? currentQuery,
     @Default(null) String? error,
   }) = _GitHubSearchState;
 
@@ -69,4 +119,6 @@ abstract class GitHubSearchState with _$GitHubSearchState {
   bool get isInitial => searchResult == null && !isLoading && error == null;
   bool get hasResults => searchResult != null && searchResult!.users.isNotEmpty;
   bool get isEmpty => searchResult != null && searchResult!.users.isEmpty;
+  bool get canLoadMore =>
+      searchResult != null && searchResult!.hasNextPage && !isLoadingMore;
 }
