@@ -4,21 +4,37 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Hermes** - A Hermes application built with Flutter.
+**Hermes** - A Flutter application demonstrating GitHub user search with infinite scroll pagination, built using clean architecture and the Flux pattern.
 
 ## Project Structure
 
 This is a Flutter monorepo organized into separate packages, managed with **Melos**:
 
-- Root directory - Main Flutter application entry point
-- `packages/` - Directory containing all packages:
-  - `packages/ui/` - Shared UI package containing theme definitions and common UI components
-  - `packages/core/` - Core package containing the Flux architecture implementation
-  - `packages/data/` - Data layer package (API, GraphQL, storage)
-  - `packages/feature/home/` - Home feature module
-  - `packages/feature/login/` - Login feature module (uses Riverpod and Freezed)
-
-Each package has its own `pubspec.yaml` and can be developed independently. The main app (in root) references local packages using path dependencies.
+```
+hermes/
+├── lib/                           # Main app entry point
+│   ├── main.dart                 # App initialization
+│   └── router/                   # App routing
+├── packages/
+│   ├── core/                     # Core functionality
+│   │   ├── flux/                # Flux architecture (Dispatcher, EventStore, ActionCreator)
+│   │   └── env/                 # Environment configuration
+│   ├── data/                     # Data layer
+│   │   ├── graphql/             # GraphQL queries
+│   │   ├── graphql_client.dart  # GraphQL client setup
+│   │   └── links/               # GraphQL links (auth, error handling)
+│   ├── ui/                       # Shared UI components
+│   │   └── theme/               # App theme (colors, typography)
+│   └── feature/
+│       └── home/                # GitHub search feature
+│           ├── action/          # Flux actions and action creators
+│           ├── store/           # Flux stores for state management
+│           ├── viewmodel/       # ViewModels (Input/Output interface)
+│           ├── view/            # UI pages
+│           ├── model/           # Data models
+│           ├── repository/      # Data access layer
+│           └── i18n/            # Internationalization
+```
 
 ### Melos Workspace
 
@@ -57,7 +73,7 @@ melos run clean
 
 #### Code Generation
 ```bash
-# Run build_runner on all packages that use it (core, data, login, root)
+# Run build_runner on all packages that use it
 melos run build_runner --no-select
 
 # Watch mode for continuous code generation
@@ -97,7 +113,7 @@ melos exec -- flutter test
 
 Or run tests in a specific package:
 ```bash
-cd packages/ui
+cd packages/feature/home
 flutter test
 ```
 
@@ -114,25 +130,91 @@ flutter build web          # Web
 
 ## Architecture
 
+### Flux Pattern (Primary)
+
+This project uses the **Flux architecture pattern** for unidirectional data flow:
+
+```
+User Input → ViewModel → ActionCreator → Dispatcher → Store → State Update → ViewModel → UI
+```
+
+**Key Components:**
+
+1. **Actions** (`action/`)
+   - Immutable data classes extending `EventAction`
+   - Represent user intents (e.g., `SearchUsersAction`, `LoadMoreUsersAction`)
+   - Example:
+     ```dart
+     class SearchUsersAction extends EventAction {
+       final String username;
+       SearchUsersAction(this.username);
+     }
+     ```
+
+2. **Action Creators** (`action/`)
+   - Create and dispatch actions to the `Dispatcher`
+   - Example:
+     ```dart
+     class GitHubSearchActionCreator extends ActionCreator {
+       void searchUsers(String username) {
+         dispatch(SearchUsersAction(username));
+       }
+     }
+     ```
+
+3. **Stores** (`store/`)
+   - Extend `EventStore` and manage feature state
+   - Listen to actions from `Dispatcher` via `onAction()`
+   - Use Freezed for immutable state
+   - Example:
+     ```dart
+     class GitHubSearchStore extends EventStore<GitHubSearchState> {
+       @override
+       void onAction(EventAction action) {
+         switch (action) {
+           case SearchUsersAction():
+             _searchUsers(action);
+             break;
+         }
+       }
+     }
+     ```
+
+4. **ViewModels** (`viewmodel/`)
+   - Implement Input/Output interface pattern
+   - Watch store state and provide it to UI
+   - Delegate user actions to action creators
+   - Example:
+     ```dart
+     abstract interface class _Input {
+       void onSearchUsers(String username);
+     }
+
+     abstract interface class _Output {
+       GitHubSearchState get state;
+     }
+
+     class GitHubSearchViewmodel implements _Input, _Output {
+       final GitHubSearchState _searchState;
+       final GitHubSearchActionCreator _actionCreator;
+
+       @override
+       void onSearchUsers(String username) {
+         _actionCreator.searchUsers(username);
+       }
+     }
+     ```
+
+5. **Views** (`view/`)
+   - UI components using `StatefulHookConsumerWidget`
+   - Watch viewmodel for state updates
+   - Call viewmodel methods for user interactions
+
 ### State Management
 
-This project uses **two different state management approaches**:
-
-1. **Flux Architecture** (in `packages/core/` package):
-   - Custom Flux implementation with `Dispatcher`, `EventStore`, and `ActionCreator`
-   - `Dispatcher` is a singleton that manages event distribution to stores
-   - `EventStore<T>` is an abstract class extending `ChangeNotifier` for reactive state
-   - `ActionCreator` is an abstract class for creating and dispatching actions
-   - All actions extend `EventAction` base class
-   - Stores subscribe to the dispatcher and react to specific actions via `onAction()`
-
-2. **Riverpod + Hooks** (in `packages/feature/login/` package):
-   - Uses `hooks_riverpod` for state management
-   - Uses `flutter_hooks` for lifecycle management
-   - Code generation via `riverpod_generator` and `freezed`
-   - Requires running `build_runner` for generated code
-
-When creating new features, decide which state management approach to use based on team preferences and feature requirements. The Flux implementation is in `packages/core/`, while Riverpod is only used in the login feature.
+- **Riverpod** for dependency injection
+- **Freezed** for immutable state classes
+- **Hooks** for lifecycle management (useEffect, useScrollController, etc.)
 
 ### Theme System
 
@@ -151,28 +233,176 @@ MaterialApp(
 )
 ```
 
-### Package Dependencies
+## Features
 
-The main app declares local package dependencies in `pubspec.yaml`:
-```yaml
-dependencies:
-  ui:
-    path: packages/ui
-  home:
-    path: packages/feature/home
+### GitHub User Search
+
+The home feature (`packages/feature/home/`) demonstrates the full Flux pattern:
+
+**Features:**
+- Search GitHub users by username using GraphQL API
+- Display user profiles with avatar, bio, stats, and top repositories
+- **Infinite scroll pagination** - Automatically loads more users when scrolling to bottom
+- Error handling with user-friendly messages
+- Null-safe parsing to handle missing data gracefully
+
+**Key Implementation Details:**
+
+1. **Pagination**
+   - Uses `LoadMoreUsersAction` to trigger loading more results
+   - Store tracks `currentQuery` and `endCursor` for pagination
+   - View uses `useScrollController` to detect scroll position
+   - Loads more when within 200px of bottom
+   - Shows loading indicator at end of list
+
+2. **Null Safety**
+   - All required String fields have fallback values: `(data['field'] as String?) ?? ''`
+   - Empty avatarUrl shows person icon instead of trying to load empty URL
+   - Defensive parsing for all GraphQL responses
+
+3. **i18n Support**
+   - Uses `slang` for internationalization
+   - Base locale: `ja` (Japanese)
+   - Translations in `lib/i18n/ja.i18n.json`
+   - Generated code in `lib/i18n/strings.g.dart` and `strings_ja.g.dart`
+
+### Repository Pattern
+
+The repository layer (`repository/`) abstracts data access:
+
+```dart
+@riverpod
+Future<GitHubSearchRepository> gitHubSearchRepository(Ref ref) async {
+  final client = await ref.watch(graphqlClientProvider.future);
+  return GitHubSearchRepositoryImpl(client);
+}
 ```
 
-When adding new features or packages, follow this pattern to maintain the monorepo structure.
+**IMPORTANT:** When using async providers in Flux stores, always use `ref.watch()` not `ref.read()`:
+```dart
+// ✅ CORRECT
+final repository = await ref.watch(gitHubSearchRepositoryProvider.future);
 
-### Feature Modules
+// ❌ WRONG - causes disposal errors
+final repository = await ref.read(gitHubSearchRepositoryProvider.future);
+```
 
-Feature modules live under `packages/feature/` directory. Each feature is a separate Flutter package that can contain:
-- UI components specific to that feature
-- Business logic
-- Models and services
-- Tests
+## Environment Configuration
 
-The `packages/feature/home` feature contains basic structure, while the `packages/feature/login` feature demonstrates a more complete implementation using Riverpod, Freezed, and code generation.
+The project uses environment variables for configuration:
+
+**File:** `packages/core/.env`
+```env
+GITHUB_BASE_URL=https://api.github.com/graphql
+GITHUB_TOKEN=ghp_YourTokenHere
+```
+
+**Loading:** Uses `flutter_dotenv` to load environment variables
+**Access:** Via `EnvironmentSettings` model with Freezed
+
+⚠️ **Never commit `.env` files to version control!**
+
+## Code Generation
+
+### Generators Used
+
+1. **riverpod_generator** - Generates provider code (`@riverpod`)
+2. **freezed** - Generates immutable model classes (`@freezed`)
+3. **slang_build_runner** - Generates i18n translations from JSON
+
+### Generated Files (NOT committed to git)
+
+- `*.g.dart` - Riverpod providers and JSON serialization
+- `*.freezed.dart` - Freezed immutable classes
+- `**/i18n/strings*.g.dart` - Internationalization
+
+### When to Regenerate
+
+You MUST regenerate code when:
+1. After cloning the repository (first time)
+2. After pulling changes affecting generated files
+3. After modifying any file with `@freezed` or `@riverpod` annotations
+4. After modifying i18n JSON files
+5. When switching branches
+
+### How to Regenerate
+
+```bash
+melos run build_runner --no-select
+```
+
+## Development Guidelines
+
+### When Creating New Features
+
+1. **Follow Flux Pattern:**
+   - Create actions in `action/`
+   - Create action creator
+   - Create store with Freezed state
+   - Create viewmodel with Input/Output interface
+   - Create view using `StatefulHookConsumerWidget`
+
+2. **Use Freezed for State:**
+   ```dart
+   @freezed
+   abstract class MyFeatureState with _$MyFeatureState {
+     const factory MyFeatureState({
+       @Default(false) bool isLoading,
+       @Default(null) String? error,
+     }) = _MyFeatureState;
+   }
+   ```
+
+3. **Add i18n Keys:**
+   - Add keys to `lib/i18n/ja.i18n.json`
+   - Run build_runner to generate
+   - Use `t.keyName` in UI
+
+4. **Implement Error Handling:**
+   - Catch exceptions in store methods
+   - Update state with error message
+   - Display user-friendly error in UI
+
+5. **Write Defensive Code:**
+   - Use null-safe casting: `(data['field'] as Type?) ?? fallback`
+   - Handle empty states gracefully
+   - Validate user input
+
+### Common Patterns
+
+**Async Operations in Stores:**
+```dart
+void _fetchData(FetchDataAction action) async {
+  state = state.copyWith(isLoading: true);
+
+  try {
+    final repository = await ref.watch(repositoryProvider.future);
+    final result = await repository.fetchData();
+    state = state.copyWith(data: result, isLoading: false);
+  } catch (e) {
+    state = state.copyWith(isLoading: false, error: e.toString());
+  }
+}
+```
+
+**Scroll Detection for Pagination:**
+```dart
+final scrollController = useScrollController();
+
+useEffect(() {
+  void onScroll() {
+    if (scrollController.position.pixels >=
+        scrollController.position.maxScrollExtent - 200) {
+      if (viewModel.state.canLoadMore) {
+        viewModel.onLoadMore();
+      }
+    }
+  }
+
+  scrollController.addListener(onScroll);
+  return () => scrollController.removeListener(onScroll);
+}, [scrollController, viewModel.state.canLoadMore]);
+```
 
 ## Environment
 
@@ -181,55 +411,32 @@ The `packages/feature/home` feature contains basic structure, while the `package
 - SDK constraint: `^3.9.2`
 - Melos: 7.3.0
 
-## Melos Configuration
+## Tips for Using Melos
 
-The Melos configuration is defined in the root `pubspec.yaml`:
-
-```yaml
-workspace:
-  - packages/core
-  - packages/data
-  - packages/feature/home
-  - packages/feature/login
-  - packages/ui
-
-melos:
-  useRootAsPackage: true
-  command:
-    bootstrap:
-      runPubGetInParallel: true
-  scripts:
-    # All available scripts listed above
-```
-
-### Key Melos Features
-
-1. **Workspace Management**: All packages are automatically detected via the `workspace` field
-2. **Parallel Execution**: Commands run with appropriate concurrency (1 for pub get, 5 for watch)
-3. **Package Filtering**: `build_runner` only runs on packages that depend on it
-4. **No Manual Navigation**: No need to `cd` into package directories
-5. **Consistent Commands**: Same commands work across all packages
-
-### Tips for Using Melos
-
-- **IMPORTANT:** After cloning the repository, run:
+- **IMPORTANT:** After cloning, run:
   ```bash
   melos bootstrap
   melos run build_runner --no-select
   ```
-  Generated files are not committed and must be regenerated locally.
-- Use `melos run get` instead of `flutter pub get` to update all packages
+- Use `melos run get` instead of `flutter pub get`
 - For build_runner commands, always add `--no-select` flag
-- Run `melos list` to see all packages in the workspace
+- Run `melos list` to see all packages
 - Check available scripts with `melos run --list`
 
-### Generated Files
+## Troubleshooting
 
-**Generated files are NOT committed to version control.** The following files are excluded from git:
-- `*.g.dart` - Code generated by build_runner (riverpod, json_serializable, etc.)
-- `*.freezed.dart` - Code generated by freezed
-- `*.gr.dart` - Code generated by auto_route
-- `**/graphql/*.graphql.dart` - GraphQL generated code
-- `**/i18n/strings*.g.dart` - Internationalization generated code
+### "Cannot use the Ref after it has been disposed"
+- **Cause:** Using `ref.read()` instead of `ref.watch()` with async providers in stores
+- **Solution:** Use `ref.watch(provider.future)` in store methods
 
-Every developer must run `melos run build_runner --no-select` after cloning or when switching branches to regenerate these files.
+### Null Type Cast Errors
+- **Cause:** GraphQL API returning null for required fields
+- **Solution:** Use defensive casting: `(data['field'] as String?) ?? ''`
+
+### Code Generation Fails
+- **Solution:**
+  ```bash
+  melos clean
+  melos bootstrap
+  melos run build_runner --no-select
+  ```

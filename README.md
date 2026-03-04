@@ -1,6 +1,16 @@
 # Hermes
 
-A Hermes application built with Flutter.
+A Flutter application demonstrating GitHub user search with infinite scroll pagination, built using clean architecture and the Flux pattern.
+
+## Features
+
+- 🔍 **GitHub User Search** - Search for GitHub users using the GitHub GraphQL API
+- 📜 **Infinite Scroll** - Automatic pagination when scrolling to the bottom
+- 🌐 **Internationalization** - Japanese language support with slang
+- 🎨 **Material Design 3** - Modern UI with custom theming
+- 🏗️ **Flux Architecture** - Clean separation of concerns with Actions, Stores, and ViewModels
+- 🔄 **Reactive State Management** - Riverpod with hooks for efficient state updates
+- 🧩 **Monorepo Structure** - Organized with Melos for scalable development
 
 ## Table of Contents
 - [Prerequisites](#prerequisites)
@@ -8,8 +18,8 @@ A Hermes application built with Flutter.
 - [Code Generation (Important!)](#code-generation-important)
 - [Running the Application](#running-the-application)
 - [Development Workflow](#development-workflow)
-- [Monorepo Management](#monorepo-management)
 - [Project Structure](#project-structure)
+- [Architecture](#architecture)
 
 ## Prerequisites
 
@@ -74,22 +84,6 @@ melos bootstrap
 ### 3. Configure Environment Variables
 Configure your GitHub API token for authentication:
 
-**Option 1: Using .env file (Recommended)**
-1. Navigate to the core package:
-   ```bash
-   cd packages/core
-   ```
-2. Copy the example environment file:
-   ```bash
-   cp .env.example .env
-   ```
-3. Edit `.env` and replace `your_github_personal_access_token_here` with your actual GitHub token
-4. Return to project root:
-   ```bash
-   cd ../..
-   ```
-
-**Option 2: Edit .env directly**
 1. Open `packages/core/.env`
 2. Set your GitHub token:
    ```
@@ -101,7 +95,7 @@ Configure your GitHub API token for authentication:
 1. Go to https://github.com/settings/tokens
 2. Click "Generate new token" (classic)
 3. Give it a descriptive name (e.g., "Hermes Development")
-4. Select scopes: `public_repo` or `repo` (for searching users)
+4. Select scopes: `public_repo` (for searching users)
 5. Click "Generate token"
 6. Copy the token and paste it into your `.env` file
 
@@ -117,9 +111,7 @@ melos run build_runner --no-select
 This generates:
 - Riverpod providers (`*.g.dart`)
 - Freezed models (`*.freezed.dart`)
-- GraphQL types (`*.graphql.dart`)
-- Router code (`router.g.dart`)
-- Internationalization (`strings*.g.dart`)
+- i18n strings (`strings*.g.dart`)
 
 **Without this step, the project will not compile!**
 
@@ -133,8 +125,7 @@ You MUST regenerate code in these situations:
 2. **After pulling changes** that affect:
    - Models with `@freezed` annotation
    - Providers with `@riverpod` annotation
-   - GraphQL schema or queries
-   - Internationalization files
+   - i18n JSON files
 3. **When switching branches** with code generation changes
 4. **After modifying** any files that use code generation
 
@@ -220,48 +211,109 @@ melos run analyze
 melos run clean
 ```
 
-## Monorepo Management
-
-This project uses **Melos** to manage multiple packages.
-
-### Package Structure
+## Project Structure
 
 ```
 hermes/
-├── lib/                      # Main app
+├── lib/                           # Main app entry point
+│   ├── main.dart                 # App initialization
+│   └── router/                   # App routing
 ├── packages/
-│   ├── core/                # Core functionality & Flux architecture
-│   ├── data/                # Data layer (API, GraphQL, storage)
-│   ├── ui/                  # Shared UI components & theme
+│   ├── core/                     # Core functionality
+│   │   ├── flux/                # Flux architecture (Dispatcher, EventStore, ActionCreator)
+│   │   └── env/                 # Environment configuration
+│   ├── data/                     # Data layer
+│   │   ├── graphql/             # GraphQL queries
+│   │   ├── graphql_client.dart  # GraphQL client setup
+│   │   └── links/               # GraphQL links (auth, error handling)
+│   ├── ui/                       # Shared UI components
+│   │   └── theme/               # App theme (colors, typography)
 │   └── feature/
-│       ├── home/            # Home feature
-│       └── login/           # Login feature
+│       └── home/                # GitHub search feature
+│           ├── action/          # Flux actions and action creators
+│           ├── store/           # Flux stores for state management
+│           ├── viewmodel/       # ViewModels (Input/Output interface)
+│           ├── view/            # UI pages
+│           ├── model/           # Data models
+│           ├── repository/      # Data access layer
+│           └── i18n/            # Internationalization
 ```
 
-### Available Melos Commands
+## Architecture
 
-```bash
-# List all packages
-melos list
+### Flux Pattern
 
-# Bootstrap workspace (get dependencies)
-melos bootstrap
+This project uses the Flux architecture pattern for unidirectional data flow:
 
-# Get dependencies for all packages
-melos run get
-
-# Run build_runner on all packages
-melos run build_runner --no-select
-
-# Watch mode for code generation
-melos run build_runner:watch --no-select
-
-# Analyze all packages
-melos run analyze
-
-# Format all code
-melos run format
-
-# Clean all packages
-melos run clean
 ```
+User Input → ViewModel → ActionCreator → Dispatcher → Store → State Update → ViewModel → UI
+```
+
+**Key Components:**
+
+1. **Actions** (`action/`)
+   - Immutable data classes extending `EventAction`
+   - Represent user intents (e.g., `SearchUsersAction`, `LoadMoreUsersAction`)
+
+2. **Action Creators** (`action/`)
+   - Create and dispatch actions to the `Dispatcher`
+   - Example: `GitHubSearchActionCreator`
+
+3. **Stores** (`store/`)
+   - Extend `EventStore` and manage feature state
+   - Listen to actions from `Dispatcher` via `onAction()`
+   - Use Freezed for immutable state
+   - Example: `GitHubSearchStore` with `GitHubSearchState`
+
+4. **ViewModels** (`viewmodel/`)
+   - Implement Input/Output interface pattern
+   - Watch store state and provide it to UI
+   - Delegate user actions to action creators
+   - Example: `GitHubSearchViewmodel`
+
+5. **Views** (`view/`)
+   - UI components using `StatefulHookConsumerWidget`
+   - Watch viewmodel for state updates
+   - Call viewmodel methods for user interactions
+
+### State Management
+
+- **Riverpod** for dependency injection
+- **Freezed** for immutable state classes
+- **Hooks** for lifecycle management
+
+### Features
+
+#### GitHub User Search
+- Search GitHub users by username
+- Display user profile with avatar, bio, stats, and top repositories
+- Infinite scroll pagination (loads more when scrolling to bottom)
+- Error handling with user-friendly messages
+
+#### Internationalization
+- Japanese language support using `slang`
+- Base locale: `ja` (Japanese)
+- Easy to add more languages by adding JSON files
+
+### Code Generation
+
+The project uses several code generators:
+- **riverpod_generator**: Generates provider code
+- **freezed**: Generates immutable model classes
+- **slang_build_runner**: Generates i18n translations
+
+## Contributing
+
+When contributing to this project:
+
+1. Follow the Flux architecture pattern
+2. Use Freezed for all state classes
+3. Add i18n keys for all user-facing strings
+4. Implement proper error handling
+5. Write defensive null-safe code
+6. Run `melos run analyze` before committing
+7. Ensure all generated files are up to date
+
+## License
+
+[Add your license here]
